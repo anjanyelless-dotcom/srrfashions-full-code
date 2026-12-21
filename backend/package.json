@@ -13,7 +13,8 @@
     "db:drop": "node scripts/drop-db.js",
     "seed:admin": "node scripts/seed-admin.js",
     "seed": "node scripts/seed.js",
-    "seed:reset": "node scripts/seed.js reset"
+    "seed:reset": "node scripts/seed.js reset",
+    "demo": "node scripts/demo.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

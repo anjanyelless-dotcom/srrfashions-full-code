@@ -36,7 +36,7 @@ const submitPayment = async (req, res) => {
 
   try {
     const order = await pool.query(
-      `SELECT o.*, p.id as payment_id, p.payment_status, p.screenshot_url
+      `SELECT o.*, p.id as payment_id, p.payment_status, p.cashfree_order_id,p.screenshot_url
        FROM orders o
        LEFT JOIN payments p ON o.id = p.order_id
        WHERE o.id = $1 AND o.user_id = $2`,
@@ -48,6 +48,7 @@ const submitPayment = async (req, res) => {
     }
 
     const orderData = order.rows[0];
+    if(orderData.cashfree_order_id)return res.status(409).json({error:'Use Cashfree to finish this payment'});
 
     if (orderData.order_status !== 'PENDING') {
       return res.status(400).json({ error: 'Order is not in pending status' });
@@ -144,7 +145,7 @@ const resubmitPayment = async (req, res) => {
 
   try {
     const order = await pool.query(
-      `SELECT o.*, p.id as payment_id, p.payment_status, p.screenshot_url
+      `SELECT o.*, p.id as payment_id, p.payment_status, p.cashfree_order_id,p.screenshot_url
        FROM orders o
        LEFT JOIN payments p ON o.id = p.order_id
        WHERE o.id = $1 AND o.user_id = $2`,
@@ -156,6 +157,7 @@ const resubmitPayment = async (req, res) => {
     }
 
     const orderData = order.rows[0];
+    if(orderData.cashfree_order_id)return res.status(409).json({error:'Use Cashfree to finish this payment'});
 
     if (!orderData.payment_id) {
       return res.status(400).json({ error: 'No previous payment found for this order' });

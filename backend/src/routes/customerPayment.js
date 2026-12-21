@@ -7,6 +7,7 @@ const storage = require('../storage/storageAdapter');
 
 const upload = multer({
   storage: multer.memoryStorage(),
+  fileFilter: (req,file,cb)=>cb(null,/\.(png|jpe?g|webp)$/i.test(file.originalname)&&/^image\/(png|jpeg|webp)$/i.test(file.mimetype)),
   limits: { fileSize: 5 * 1024 * 1024 } // 5MB limit
 });
 

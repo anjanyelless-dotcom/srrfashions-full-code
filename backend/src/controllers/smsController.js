@@ -114,20 +114,24 @@ const getRecipients = async (req, res) => {
           AND mobile_number != ''
       `;
     } else if (selection_type === 'offer_eligible' && offer_id) {
-      query = `
-        SELECT DISTINCT u.id, u.full_name, u.mobile_number
-        FROM users u
-        WHERE u.role = 'CUSTOMER'
-          AND u.mobile_number IS NOT NULL
-          AND u.mobile_number != ''
-      `;
-      params = [offer_id];
+      query = "SELECT id,full_name,mobile_number FROM users WHERE role='CUSTOMER' AND is_active=true";
     } else {
       return res.status(400).json({ error: 'Invalid selection type' });
     }
 
     const result = await pool.query(query, params);
 
+    if(selection_type==='offer_eligible'){
+      const {getOfferDiscount}=require('./offersController');
+      const offer=(await pool.query('SELECT * FROM offers WHERE id=$1',[offer_id])).rows[0];
+      if(!offer)return res.status(400).json({error:"Select a valid offer"});
+      const matches=[];
+      for(const row of result.rows){
+        const preview=await getOfferDiscount(offer.offer_type,row.id,Math.max(1,Number(offer.minimum_order_value)));
+        if(preview.offer?.id===offer.id)matches.push(row);
+      }
+      result.rows=matches;
+    }
     const recipients = result.rows
       .filter(row => normalizeMobile(row.mobile_number))
       .map(row => ({
@@ -176,6 +180,10 @@ const sendCampaign = async (req, res) => {
 
     const campaign = campaignResult.rows[0];
 
+    if(campaign.offer_id){
+      const details=(await client.query("SELECT title as offer_title,coupon_code,discount_type,discount_value FROM offers WHERE id=$1",[campaign.offer_id])).rows[0];
+      Object.assign(campaign,details)
+    }
     if (campaign.status !== 'DRAFT') {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Campaign has already been sent' });
@@ -307,8 +315,8 @@ function replacePlaceholders(message, recipient, campaign) {
   result = result.replace(/\{\{customer_name\}\}/g, recipient.name || 'Customer');
   result = result.replace(/\{\{mobile\}\}/g, recipient.mobile || '');
   result = result.replace(/\{\{offer_title\}\}/g, campaign.offer_title || '');
-  result = result.replace(/\{\{discount\}\}/g, campaign.discount_value ? `₹${campaign.discount_value}` : '');
-  result = result.replace(/\{\{coupon_code\}\}/g, campaign.offer_type || '');
+  result = result.replace(/\{\{discount\}\}/g, campaign.discount_value ? (campaign.discount_type==='PERCENT'?campaign.discount_value+'%':'₹'+campaign.discount_value) : '');
+  result = result.replace(/\{\{coupon_code\}\}/g, campaign.coupon_code || '');
   result = result.replace(/\{\{shop_url\}\}/g, process.env.FRONTEND_URL || 'https://www.srrfashions.in');
   return result;
 }

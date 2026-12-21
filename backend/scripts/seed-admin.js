@@ -3,11 +3,12 @@ const bcrypt = require('bcryptjs');
 const pool = require('../src/config/database');
 
 async function seedAdmin() {
-  const adminEmail = 'admin@taxserves.com';
-  const adminPassword = 'Admin@123';
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
   const adminFullName = 'System Administrator';
 
   try {
+    if(!adminEmail||!adminPassword||adminPassword.length<12)throw Error('Set ADMIN_EMAIL and ADMIN_PASSWORD (12 or more characters)');
     console.log('Checking if admin user exists...');
 
     const existingAdmin = await pool.query(
@@ -33,7 +34,7 @@ async function seedAdmin() {
 
     console.log('Admin user created successfully:');
     console.log('Email:', adminEmail);
-    console.log('Password:', adminPassword);
+
     console.log('User ID:', result.rows[0].id);
 
   } catch (error) {

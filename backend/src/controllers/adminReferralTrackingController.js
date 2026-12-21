@@ -23,7 +23,7 @@ const getAllReferrals = async (req, res) => {
        ORDER BY r.created_at DESC`
     );
 
-    res.json({ referrals: result.rows });
+    const rewards=await pool.query("SELECT id, referral_id, user_id, reward_amount, is_used, is_approved FROM referral_rewards ORDER BY id DESC"); res.json({ referrals: result.rows, rewards:rewards.rows });
   } catch (error) {
     console.error('Get all referrals error:', error);
     res.status(500).json({ error: 'Failed to fetch referrals' });
@@ -158,15 +158,15 @@ const qualifyReferral = async (userId, orderId, orderTotal) => {
       };
     }
 
-    // Update referral status to QUALIFIED
-    await pool.query(
+    const claim=await pool.query(
       `UPDATE referrals
        SET status = 'QUALIFIED',
            updated_at = $1
-       WHERE id = $2`,
+       WHERE id = $2 AND status='REGISTERED'`,
       [new Date(), referral.id]
     );
 
+    if(!claim.rowCount)return {success:false,message:"Already processed"};
     // Create reward for referrer
     const rewardAmount = settings.referrer_reward_value;
 

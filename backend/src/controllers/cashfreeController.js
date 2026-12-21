@@ -34,8 +34,8 @@ const cashfreeHeaders = (cfg) => ({
 // Fetch order details from Cashfree
 const fetchCashfreeOrder = async (cashfreeOrderId) => {
   const cfg = getCashfreeConfig();
-  const url = `${cfg.baseUrl}/pg/orders/${encodeURIComponent(cashfreeOrderId)}`;
-  const res = await fetch(url, { method: 'GET', headers: cashfreeHeaders(cfg) });
+  const url = `${cfg.baseUrl.replace(/\/+$/,'')}/pg/orders/${encodeURIComponent(cashfreeOrderId)}`;
+  const res = await fetch(url, {method:'GET',headers:cashfreeHeaders(cfg),signal:AbortSignal.timeout(10000)});
   const data = await res.json();
   if (!res.ok) {
     console.error(`Cashfree Get Order failed: ${res.status}`, data);
@@ -47,8 +47,8 @@ const fetchCashfreeOrder = async (cashfreeOrderId) => {
 // Fetch ALL payment attempts for an order from Cashfree
 const fetchCashfreePayments = async (cashfreeOrderId) => {
   const cfg = getCashfreeConfig();
-  const url = `${cfg.baseUrl}/pg/orders/${encodeURIComponent(cashfreeOrderId)}/payments`;
-  const res = await fetch(url, { method: 'GET', headers: cashfreeHeaders(cfg) });
+  const url = `${cfg.baseUrl.replace(/\/+$/,'')}/pg/orders/${encodeURIComponent(cashfreeOrderId)}/payments`;
+  const res = await fetch(url, {method:'GET',headers:cashfreeHeaders(cfg),signal:AbortSignal.timeout(10000)});
   const data = await res.json();
   if (!res.ok) {
     console.error(`Cashfree Get Payments failed: ${res.status}`, data);
@@ -78,7 +78,7 @@ const fetchCashfreePayments = async (cashfreeOrderId) => {
 const syncCashfreePaymentStatus = async (internalOrderId) => {
   // 1. Load internal payment + order
   const paymentResult = await pool.query(
-    `SELECT p.*, o.user_id, o.final_amount, o.order_number, o.order_status
+    `SELECT p.*, o.user_id, o.final_amount, o.offer_id, o.referral_discount, o.order_number, o.order_status
      FROM payments p
      JOIN orders o ON p.order_id = o.id
      WHERE p.order_id = $1`,
@@ -179,11 +179,12 @@ const syncCashfreePaymentStatus = async (internalOrderId) => {
 // ============================================================
 
 const processSuccessfulPayment = async (paymentId, cashfreePaymentId) => {
+  const client = await pool.connect();
   try {
-    await pool.query('BEGIN');
+    await client.query('BEGIN');
 
-    const paymentResult = await pool.query(
-      `SELECT p.*, o.user_id, o.final_amount, o.order_number
+    const paymentResult = await client.query(
+      `SELECT p.*, o.user_id, o.final_amount, o.offer_id, o.referral_discount, o.order_number
        FROM payments p
        JOIN orders o ON p.order_id = o.id
        WHERE p.id = $1 FOR UPDATE`,
@@ -191,7 +192,6 @@ const processSuccessfulPayment = async (paymentId, cashfreePaymentId) => {
     );
 
     if (paymentResult.rows.length === 0) {
-      await pool.query('ROLLBACK');
       throw new Error('Payment not found');
     }
 
@@ -199,12 +199,12 @@ const processSuccessfulPayment = async (paymentId, cashfreePaymentId) => {
 
     // Idempotent — already processed
     if (payment.payment_status === 'PAID') {
-      await pool.query('COMMIT');
+      await client.query('COMMIT');
       return { alreadyProcessed: true };
     }
 
     // Update payment record
-    await pool.query(
+    await client.query(
       `UPDATE payments
        SET payment_status = 'PAID',
            cashfree_payment_id = $1,
@@ -216,7 +216,7 @@ const processSuccessfulPayment = async (paymentId, cashfreePaymentId) => {
     );
 
     // Update order status
-    await pool.query(
+    await client.query(
       `UPDATE orders
        SET order_status = 'CONFIRMED',
            updated_at = NOW()
@@ -225,13 +225,13 @@ const processSuccessfulPayment = async (paymentId, cashfreePaymentId) => {
     );
 
     // Deduct inventory
-    const orderItems = await pool.query(
+    const orderItems = await client.query(
       'SELECT product_id, variant_id, quantity FROM order_items WHERE order_id = $1',
       [payment.order_id]
     );
 
     for (const item of orderItems.rows) {
-      await pool.query(
+      await client.query(
         `UPDATE product_variants
          SET stock_quantity = stock_quantity - $1
          WHERE id = $2`,
@@ -239,21 +239,23 @@ const processSuccessfulPayment = async (paymentId, cashfreePaymentId) => {
       );
     }
 
-    // Clear the user's cart
-    await pool.query(
-      `DELETE FROM cart_items
-       WHERE cart_id IN (SELECT id FROM carts WHERE user_id = $1)`,
-      [payment.user_id]
-    );
+    await client.query(`DELETE FROM cart_items ci USING carts c,order_items oi
+        WHERE ci.cart_id=c.id AND c.user_id=$1 AND oi.order_id=$2 AND ci.variant_id=oi.variant_id AND ci.quantity=oi.quantity`,[payment.user_id,payment.order_id]);
+    await client.query('COMMIT');
 
-    await pool.query('COMMIT');
-
+    try {
+      const result=await require('./offersController').completeReferralOffer(payment.user_id,payment.offer_id);
+      if(!result.success && Number(payment.referral_discount)===0)
+        await require('./adminReferralTrackingController').qualifyReferral(payment.user_id,payment.order_id,Number(payment.final_amount));
+    } catch(error){console.error('Referral processing failed after checkout',error.message)}
     console.log(`[PAYMENT SYNC] Payment processed: payment_id=${paymentId}, order=${payment.order_number}, cf_payment_id=${cashfreePaymentId}`);
     return { success: true, orderNumber: payment.order_number };
   } catch (error) {
-    await pool.query('ROLLBACK');
+    await client.query('ROLLBACK');
     console.error('[PAYMENT SYNC] Error processing successful payment:', error);
     throw error;
+  } finally {
+    client.release();
   }
 };
 

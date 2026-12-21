@@ -10,6 +10,7 @@ const {
 router.use(authenticate);
 
 // Checkout operations
+router.post('/quote', require('../controllers/checkoutController').quote);
 router.post('/', createOrder);
 
 module.exports = router;

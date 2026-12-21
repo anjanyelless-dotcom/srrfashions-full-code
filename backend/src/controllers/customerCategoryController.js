@@ -99,10 +99,10 @@ const getCategoryProducts = async (req, res) => {
         c.name as category_name
       FROM products p
       JOIN categories c ON p.category_id = c.id
-      WHERE p.category_id = $1
+      WHERE (p.category_id = $1
         OR p.category_id IN (
           SELECT id FROM categories WHERE parent_id = $1 AND is_active = true
-        )
+        ))
         AND p.is_active = true
       ORDER BY p.${sortColumn} ${sortOrder}
       LIMIT $2 OFFSET $3
@@ -112,10 +112,10 @@ const getCategoryProducts = async (req, res) => {
     const countResult = await pool.query(`
       SELECT COUNT(DISTINCT p.id) as total
       FROM products p
-      WHERE p.category_id = $1
+      WHERE (p.category_id = $1
         OR p.category_id IN (
           SELECT id FROM categories WHERE parent_id = $1 AND is_active = true
-        )
+        ))
         AND p.is_active = true
     `, [id]);
 
@@ -207,10 +207,10 @@ const getCategoryProductsBySlug = async (req, res) => {
         c.name as category_name
       FROM products p
       JOIN categories c ON p.category_id = c.id
-      WHERE p.category_id = $1
+      WHERE (p.category_id = $1
         OR p.category_id IN (
           SELECT id FROM categories WHERE parent_id = $1 AND is_active = true
-        )
+        ))
         AND p.is_active = true
       ORDER BY p.${sortColumn} ${sortOrder}
       LIMIT $2 OFFSET $3
@@ -220,10 +220,10 @@ const getCategoryProductsBySlug = async (req, res) => {
     const countResult = await pool.query(`
       SELECT COUNT(DISTINCT p.id) as total
       FROM products p
-      WHERE p.category_id = $1
+      WHERE (p.category_id = $1
         OR p.category_id IN (
           SELECT id FROM categories WHERE parent_id = $1 AND is_active = true
-        )
+        ))
         AND p.is_active = true
     `, [categoryId]);
 

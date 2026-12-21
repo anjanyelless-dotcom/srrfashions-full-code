@@ -52,7 +52,7 @@ const uploadFile = async (file, folder = '') => {
 // Local storage configuration
 const localStorage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const uploadPath = req.uploadPath || UPLOAD_DIR;
+    const uploadPath = req.uploadPath || path.join(UPLOAD_DIR,req.baseUrl.endsWith('categories')?'categories':'products');
     cb(null, uploadPath);
   },
   filename: (req, file, cb) => {

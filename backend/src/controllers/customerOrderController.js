@@ -110,76 +110,28 @@ const cancelCustomerOrder = async (req, res) => {
   const { id } = req.params;
   const userId = req.user.id;
 
+  const client=await pool.connect();
   try {
-    // Get order with ownership check
-    const order = await pool.query(
-      `SELECT * FROM orders WHERE id = $1 AND user_id = $2`,
-      [id, userId]
-    );
-
-    if (order.rows.length === 0) {
-      return res.status(404).json({ error: 'Order not found' });
+    await client.query('BEGIN');
+    const result=await client.query("SELECT * FROM orders WHERE id=$1 AND user_id=$2 FOR UPDATE",[id,userId]);
+    const order=result.rows[0];
+    const payment=order&&(await client.query("SELECT * FROM payments WHERE order_id=$1 FOR UPDATE",[id])).rows[0];
+    if(!order||!['PENDING','PAYMENT_VERIFICATION_PENDING','PAYMENT_REJECTED','CONFIRMED'].includes(order.order_status)||payment?.cf_order_status==='ACTIVE'){
+      await client.query('ROLLBACK');
+      return res.status(order?409:404).json({error:order?'Order cannot be cancelled while payment is active or after dispatch':'Order not found'});
     }
-
-    const currentStatus = order.rows[0].order_status;
-
-    // Allowed customer cancellation statuses
-    const cancellableStatuses = ['PENDING', 'PAYMENT_VERIFICATION_PENDING', 'PAYMENT_REJECTED', 'CONFIRMED'];
-
-    if (!cancellableStatuses.includes(currentStatus)) {
-      return res.status(400).json({
-        error: 'Order cannot be cancelled by customer at this stage',
-        current_status: currentStatus
-      });
+    if(order.order_status==='CONFIRMED'){
+      await client.query("UPDATE product_variants v SET stock_quantity=stock_quantity+i.quantity FROM order_items i WHERE i.order_id=$1 AND v.id=i.variant_id",[id]);
     }
-
-    await pool.query('BEGIN');
-
-    try {
-      // If stock was reduced (Confirmed or later), restock
-      if (currentStatus === 'CONFIRMED') {
-        const orderItems = await pool.query(
-          'SELECT * FROM order_items WHERE order_id = $1',
-          [id]
-        );
-
-        for (const item of orderItems.rows) {
-          await pool.query(
-            `UPDATE product_variants
-             SET stock_quantity = stock_quantity + $1
-             WHERE id = $2`,
-            [item.quantity, item.variant_id]
-          );
-        }
-      }
-
-      // Update order status to Cancelled
-      await pool.query(
-        `UPDATE orders
-         SET order_status = 'CANCELLED'
-         WHERE id = $1`,
-        [id]
-      );
-
-      // Update payment status if exists
-      await pool.query(
-        `UPDATE payments
-         SET payment_status = 'CANCELLED'
-         WHERE order_id = $1`,
-        [id]
-      );
-
-      await pool.query('COMMIT');
-
-      res.json({ message: 'Order cancelled successfully' });
-    } catch (transactionError) {
-      await pool.query('ROLLBACK');
-      throw transactionError;
-    }
-  } catch (error) {
-    console.error('Cancel customer order error:', error);
-    res.status(500).json({ error: 'Failed to cancel order' });
-  }
+    await client.query("UPDATE orders SET order_status='CANCELLED',updated_at=NOW() WHERE id=$1",[id]);
+    await client.query("UPDATE payments SET payment_status='CANCELLED' WHERE order_id=$1 AND payment_status<>'PAID'",[id]);
+    await client.query("DELETE FROM coupon_usages WHERE order_id=$1",[id]);
+    await client.query("UPDATE referral_rewards SET is_used=false,used_at=NULL,order_id_used_on=NULL WHERE order_id_used_on=$1",[id]);
+    await client.query('COMMIT');
+    res.json({message:'Order cancelled. Any refund is handled separately.'});
+  }catch(error){
+    await client.query('ROLLBACK');res.status(500).json({error:'Failed to cancel order'});
+  }finally{client.release()}
 };
 
 const getPaymentStatus = async (req, res) => {

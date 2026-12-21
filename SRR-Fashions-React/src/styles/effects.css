@@ -1,0 +1,267 @@
+/* Gold thread below the sticky masthead. */
+.mast::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--gilt);
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
+}
+.arrive {
+  --wait: 0ms;
+}
+.detailImageWrap {
+  align-self: center;
+  background: #e9e3d9;
+}
+.photoChoice {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: block;
+}
+.photoChoice .filmImage {
+  animation: none;
+}
+.photoChoice .filmImage img {
+  object-position: var(--phone) top;
+}
+.photoChoice .filmImage.lower img {
+  object-position: var(--phone) center;
+}
+.photoSwitch {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: var(--peacock);
+  padding: 0 12px;
+  gap: 22px;
+}
+.photoSwitch button {
+  font:
+    400 0.75rem/1.25 Jost,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  min-height: 48px;
+  color: #e4dfd5;
+  position: relative;
+}
+.photoSwitch button[aria-pressed="true"] {
+  color: var(--champagne);
+}
+.photoSwitch button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 7px;
+  height: 1px;
+  transform: scaleX(0);
+  background: var(--champagne);
+  transition: transform 0.3s var(--ease);
+}
+.photoSwitch button[aria-pressed="true"]::after {
+  transform: scaleX(1);
+}
+.photoSwitch button:focus-visible {
+  outline-offset: -3px;
+}
+.detailImage .zoom {
+  color: var(--ink);
+}
+dialog.detail,
+dialog.viewer {
+  scrollbar-width: thin;
+}
+#toast {
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .hero .scenery {
+    translate: var(--drift-x, 0) var(--drift-y, 0);
+    scale: 1.014;
+    transition: translate 1.15s var(--ease);
+  }
+  .hero .cta,
+  .journal .cta {
+    overflow: hidden;
+  }
+  .hero .cta::before,
+  .journal .cta::before {
+    content: "";
+    position: absolute;
+    inset: -20% 0;
+    width: 42%;
+    background: linear-gradient(95deg, transparent, #fff9e8b0, transparent);
+    transform: translateX(-150%) skew(-16deg);
+    pointer-events: none;
+    z-index: -1;
+  }
+  .hero .cta:is(:hover, :focus-visible)::before,
+  .journal .cta:is(:hover, :focus-visible)::before {
+    animation: satin 1.05s var(--ease) both;
+  }
+  .cat .frame {
+    transition:
+      translate 0.58s var(--ease),
+      background 0.5s;
+  }
+  .cat:is(:hover, :focus-visible) .frame {
+    translate: 0 -6px;
+    background: #8f621e;
+  }
+  .card .frame {
+    transition: box-shadow 0.5s var(--ease);
+  }
+  .card:hover .frame {
+    box-shadow: 0 12px 28px #4e341a1e;
+  }
+  .cardOpen:focus-visible .quick {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  .filmProduct .ico {
+    transition: rotate 0.45s var(--ease);
+  }
+  .filmProduct:hover .ico {
+    rotate: 90deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dot,
+  .fav[aria-pressed="true"] .ico,
+  .saveRow[aria-pressed="true"] .ico {
+    animation: beat 0.45s ease-in-out;
+  }
+  .products.revealed > article {
+    animation: rise 0.62s var(--delay, 0ms) var(--ease) backwards;
+  }
+  .photoChoice,
+  #caption,
+  .theLook .pieceThumb {
+    animation: appear 0.55s var(--ease);
+  }
+  #filmName {
+    animation: rise 0.64s var(--ease);
+  }
+  .photoSwitch button,
+  .sz {
+    transition:
+      color 0.25s,
+      background 0.25s,
+      border-color 0.25s;
+  }
+  .photoSwitch button:hover {
+    color: #fff;
+  }
+  .sz:hover {
+    border-color: var(--burg);
+  }
+}
+@keyframes beat {
+  0% {
+    scale: 0.75;
+  }
+  45% {
+    scale: 1.28;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes satin {
+  to {
+    transform: translateX(325%) skew(-16deg);
+  }
+}
+@media (max-width: 700px) {
+  .photoSwitch button {
+    font-size: 0.7rem;
+    min-height: 44px;
+    letter-spacing: 0.1em;
+  }
+  .photoSwitch {
+    gap: 28px;
+  }
+}
+@media (max-width: 365px) {
+  .photoSwitch {
+    gap: 14px;
+  }
+  .filmCaption {
+    left: 4vw;
+  }
+  .filmNav {
+    right: 4vw;
+  }
+}
+/* Keep the size selector close to the photo on narrow screens. */
+@media (max-width: 700px) {
+  .detailImageWrap:has(.photoSwitch) .detailImage {
+    width: min(100%, max(220px, 32dvh));
+  }
+  .detailInfo {
+    padding: 18px 20px 28px;
+  }
+  .detailInfo .note {
+    line-height: 1.35;
+  }
+  .detailInfo .sizes > div {
+    gap: 6px;
+  }
+  .detailInfo .sz {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 0;
+  }
+  .featureList:has(.featured:nth-child(2)) .featured {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .featureList:has(.featured:nth-child(2)) .featuredText {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .featureList:has(.featured:nth-child(2)) .featuredText h3 {
+    min-height: 2.18em;
+  }
+  .featureList:has(.featured:nth-child(2)) .featuredText .line {
+    margin-top: auto;
+  }
+}
+@media (max-width: 359px) {
+  .hero .campaignActions {
+    gap: 9px;
+  }
+  .hero .cta {
+    font-size: 0.665rem;
+    padding: 11px 8px;
+    letter-spacing: 0.065em;
+  }
+  .hero .watch {
+    font-size: 0.81rem;
+    gap: 5px;
+  }
+  .hero .watch span {
+    width: 26px;
+    height: 26px;
+  }
+  .heroFoot .theLook .featuredName small {
+    font-size: 0.8rem;
+  }
+  .heroFoot .pager {
+    gap: 5px;
+  }
+  .heroFoot .readout {
+    gap: 4px;
+    margin-left: 0;
+  }
+  .heroFoot .meter button {
+    width: 11px;
+  }
+}

@@ -151,7 +151,7 @@ async function seed() {
   const client = await pool.connect();
   
   try {
-    console.log('Starting database seeding...');
+    if(!process.env.ADMIN_EMAIL||!process.env.ADMIN_PASSWORD||process.env.ADMIN_PASSWORD.length<12)throw Error('Set ADMIN_EMAIL and ADMIN_PASSWORD first');
     
     // Start transaction
     await client.query('BEGIN');
@@ -160,7 +160,7 @@ async function seed() {
     console.log('\nSeeding admin user...');
     const adminExists = await client.query(
       'SELECT id FROM users WHERE email = $1 AND role = $2',
-      ['admin@taxserves.com', 'ADMIN']
+      [process.env.ADMIN_EMAIL, 'ADMIN']
     );
     
     let adminId;
@@ -168,12 +168,12 @@ async function seed() {
       console.log('Admin user already exists');
       adminId = adminExists.rows[0].id;
     } else {
-      const adminPasswordHash = await bcrypt.hash('Admin@123', 10);
+      const adminPasswordHash = await bcrypt.hash(process.env.ADMIN_PASSWORD, 10);
       const adminResult = await client.query(
         `INSERT INTO users (full_name, email, mobile_number, password_hash, role, is_active)
          VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING id`,
-        ['System Administrator', 'admin@taxserves.com', '0000000000', adminPasswordHash, 'ADMIN', true]
+        ['System Administrator', process.env.ADMIN_EMAIL, '0000000000', adminPasswordHash, 'ADMIN', true]
       );
       adminId = adminResult.rows[0].id;
       console.log('Admin user created');
@@ -525,7 +525,7 @@ async function seed() {
     
     // Summary
     console.log('\n📊 Summary:');
-    console.log(`- Admin user: admin@taxserves.com / Admin@123`);
+    console.log(`- Admin user: configured via environment`);
     console.log(`- Customer users: ${customerIds.length}`);
     console.log(`- Categories: ${Object.keys(categoryIds).length}`);
     console.log(`- Products: ${Object.keys(productIds).length}`);

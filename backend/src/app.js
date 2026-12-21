@@ -76,9 +76,11 @@ app.get('/payment-return', (req, res) => {
 app.use('/api/health', healthRouter);
 app.use('/api/auth/customer', customerAuthRouter);
 app.use('/api/auth/admin', adminAuthRouter);
+app.use('/api',require('./routes/features'));
 app.use('/api/admin/categories', adminCategoryRouter);
 app.use('/api/categories', customerCategoryRouter);
 app.use('/api/admin/products', adminProductRouter);
+app.use('/api/admin/sms', smsRouter);
 app.use('/api/admin', adminVariantRouter);
 app.use('/api/products', customerProductRouter);
 app.use('/api/cart', cartRouter);
@@ -102,7 +104,7 @@ app.use('/api/referrals', referralsRouter);
 app.use('/api/payment-settings', paymentSettingsRouter);
 app.use('/api/cashfree', cashfreeRouter);
 app.use('/api/offers', offersRouter);
-app.use('/api/admin/sms', smsRouter);
+
 
 // Sitemap endpoint
 app.get('/sitemap.xml', getSitemap);

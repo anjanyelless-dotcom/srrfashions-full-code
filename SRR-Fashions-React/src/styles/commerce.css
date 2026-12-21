@@ -1,0 +1,106 @@
+.loading {
+  margin: 25vh auto;
+  text-align: center;
+  font:
+    24px Georgia,
+    serif;
+}
+.commerce {
+  display: grid;
+  gap: 18px;
+  padding: 26px 12px 60px;
+  color: #462e25;
+}
+.commerce label {
+  display: grid;
+  gap: 7px;
+  text-transform: capitalize;
+  font-size: 14px;
+}
+.commerce input,
+.commerce select,
+.orderRow {
+  background: #fffaf5;
+  border: 1px solid #cab8a8;
+  padding: 12px;
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  font-size: 16px;
+}
+.commerce h3 {
+  font:
+    26px Georgia,
+    serif;
+}
+.commerce > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.orderRow {
+  text-align: left;
+  line-height: 1.6;
+}
+.shopError,
+.working {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  padding: 16px 60px 16px 16px;
+  color: #831d30;
+  background: #ffeada;
+}
+.working {
+  color: #fff;
+  background: #52332a;
+}
+.visual.noPhoto {
+  display: grid;
+  place-items: center;
+  background: #ede3dc;
+}
+.meta strong {
+  margin-left: 8px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.shades {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.shades [aria-pressed="true"] {
+  font-weight: bold;
+}
+.commerce summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px 0;
+  border-bottom: 1px solid #dccab8;
+}
+.commerce article,
+.commerce details p {
+  padding: 10px 0;
+  line-height: 1.6;
+}
+.commerce details .orderRow {
+  margin: 6px 0;
+}
+.storeBanners {
+  display: flex;
+  overflow: auto;
+  gap: 1rem;
+  padding: 2rem 5%;
+  scroll-snap-type: x mandatory;
+}
+.storeBanners > * {
+  flex: 1 0 80%;
+  scroll-snap-align: center;
+}
+.storeBanners img {
+  width: 100%;
+  max-height: 450px;
+  object-fit: contain;
+}

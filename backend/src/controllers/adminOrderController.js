@@ -226,82 +226,27 @@ const cancelAdminOrder = async (req, res) => {
     return res.status(400).json({ error: 'Cancellation reason is required' });
   }
 
-  try {
-    const order = await pool.query(
-      'SELECT * FROM orders WHERE id = $1',
-      [id]
-    );
-
-    if (order.rows.length === 0) {
-      return res.status(404).json({ error: 'Order not found' });
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const order=(await client.query("SELECT * FROM orders WHERE id=$1 FOR UPDATE",[id])).rows[0];
+    const payment=(await client.query("SELECT * FROM payments WHERE order_id=$1 FOR UPDATE",[id])).rows[0];
+    if(!order||['CANCELLED','DELIVERED'].includes(order.order_status)||payment?.cf_order_status==='ACTIVE'){
+      await client.query("ROLLBACK");
+      return res.status(order?409:404).json({error:"Order unavailable for cancellation. Check payment and delivery status."});
     }
-
-    const currentStatus = order.rows[0].order_status;
-
-    if (currentStatus === 'CANCELLED' || currentStatus === 'DELIVERED') {
-      return res.status(400).json({
-        error: 'Order cannot be cancelled',
-        current_status: currentStatus
-      });
+    if(['CONFIRMED','PROCESSING','PACKED','SHIPPED'].includes(order.order_status)){
+      await client.query("UPDATE product_variants v SET stock_quantity=stock_quantity+i.quantity FROM order_items i WHERE i.order_id=$1 AND v.id=i.variant_id",[id]);
     }
-
-    await pool.query('BEGIN');
-
-    try {
-      // If stock was reduced (Confirmed or later), restock
-      const postConfirmationStatuses = ['CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED'];
-
-      if (postConfirmationStatuses.includes(currentStatus)) {
-        const orderItems = await pool.query(
-          'SELECT * FROM order_items WHERE order_id = $1',
-          [id]
-        );
-
-        for (const item of orderItems.rows) {
-          await pool.query(
-            `UPDATE product_variants
-             SET stock_quantity = stock_quantity + $1
-             WHERE id = $2`,
-            [item.quantity, item.variant_id]
-          );
-        }
-      }
-
-      // Update order status to Cancelled
-      await pool.query(
-        `UPDATE orders
-         SET order_status = 'CANCELLED', updated_at = $1
-         WHERE id = $2`,
-        [new Date(), id]
-      );
-
-      // Update payment status if exists
-      await pool.query(
-        `UPDATE payments
-         SET payment_status = 'CANCELLED'
-         WHERE order_id = $1`,
-        [id]
-      );
-
-      await pool.query('COMMIT');
-
-      res.json({
-        message: 'Order cancelled successfully',
-        order: {
-          id,
-          order_status: 'CANCELLED',
-          cancellation_reason: cancellation_reason.trim(),
-          cancelled_by: adminId
-        }
-      });
-    } catch (transactionError) {
-      await pool.query('ROLLBACK');
-      throw transactionError;
-    }
-  } catch (error) {
-    console.error('Cancel admin order error:', error);
-    res.status(500).json({ error: 'Failed to cancel order' });
-  }
+    await client.query("UPDATE orders SET order_status='CANCELLED',updated_at=NOW() WHERE id=$1",[id]);
+    await client.query("UPDATE payments SET payment_status='CANCELLED' WHERE order_id=$1 AND payment_status<>'PAID'",[id]);
+    await client.query("DELETE FROM coupon_usages WHERE order_id=$1",[id]);
+    await client.query("UPDATE referral_rewards SET is_used=false,used_at=NULL,order_id_used_on=NULL WHERE order_id_used_on=$1",[id]);
+    await client.query("COMMIT");
+    res.json({message:"Order cancelled. Refunds are handled separately.",order:{id,order_status:'CANCELLED',cancellation_reason:cancellation_reason.trim(),cancelled_by:adminId}});
+  }catch(error){
+    await client.query("ROLLBACK");res.status(500).json({error:"Failed to cancel order"});
+  }finally{client.release()}
 };
 
 module.exports = {

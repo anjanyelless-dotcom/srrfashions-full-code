@@ -153,7 +153,7 @@ const createProduct = async (req, res) => {
     const rawUrl = typeof img === 'string' ? img : img.image_url;
     if (!rawUrl || !rawUrl.trim()) continue;
     try {
-      new URL(rawUrl.trim());
+      if (!rawUrl.startsWith("/uploads/products/")) new URL(rawUrl.trim());
     } catch {
       return res.status(400).json({ error: `Invalid image URL: ${rawUrl}` });
     }
@@ -356,7 +356,7 @@ const updateProduct = async (req, res) => {
         const rawUrl = typeof img === 'string' ? img : img.image_url;
         if (!rawUrl || !rawUrl.trim()) continue;
         try {
-          new URL(rawUrl.trim());
+          if (!rawUrl.startsWith("/uploads/products/")) new URL(rawUrl.trim());
         } catch {
           await client.query('ROLLBACK');
           client.release();

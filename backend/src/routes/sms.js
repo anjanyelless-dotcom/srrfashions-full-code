@@ -17,6 +17,12 @@ router.post('/campaigns', authenticate, authorize('ADMIN'), createCampaign);
 router.get('/recipients', authenticate, authorize('ADMIN'), getRecipients);
 router.post('/campaigns/:id/send', authenticate, authorize('ADMIN'), sendCampaign);
 router.post('/test', authenticate, authorize('ADMIN'), sendTestSms);
-router.post('/webhooks/smslocal', webhookDelivery);
+router.post('/webhooks/smslocal', (req,res,next)=>{
+  const expected=Buffer.from(process.env.SMS_WEBHOOK_SECRET||'');
+  const supplied=Buffer.from(req.get('x-sms-webhook-secret')||'');
+  if(expected.length && expected.length===supplied.length && require('node:crypto').timingSafeEqual(expected,supplied))return next();
+  if(req.get('Authorization'))return authenticate(req,res,()=>authorize('ADMIN')(req,res,next));
+  res.status(401).json({error:'SMS callback authentication required'});
+}, webhookDelivery);
 
 module.exports = router;

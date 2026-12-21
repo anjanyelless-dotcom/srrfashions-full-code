@@ -75,6 +75,10 @@ const approvePayment = async (req, res) => {
     await client.query('BEGIN');
 
     try {
+      const locked=await client.query("SELECT payment_status FROM payments WHERE id=$1 FOR UPDATE",[paymentId]);
+      if(locked.rows[0]?.payment_status!=='PAYMENT_VERIFICATION_PENDING'){
+        await client.query("ROLLBACK");client.release();return res.status(409).json({error:"Payment is no longer pending review"});
+      }
       // Get order items for stock reduction
       const orderItems = await client.query(
         'SELECT * FROM order_items WHERE order_id = $1',
@@ -129,30 +133,12 @@ const approvePayment = async (req, res) => {
         [paymentData.order_id]
       );
 
-      // Finalize coupon usage if coupon was used
-      if (orderData.coupon_id) {
-        await client.query(
-          `INSERT INTO coupon_usages (coupon_id, user_id, order_id)
-           VALUES ($1, $2, $3)`,
-          [orderData.coupon_id, orderData.user_id, paymentData.order_id]
-        );
-      }
-
-      // Finalize referral reward usage if referral reward was used
-      if (orderData.referral_discount > 0) {
-        await client.query(
-          `UPDATE referral_rewards
-           SET is_used = true, order_id_used_on = $1
-           WHERE user_id = $2 AND is_used = false
-           ORDER BY created_at ASC
-           LIMIT 1`,
-          [paymentData.order_id, orderData.user_id]
-        );
-      }
-
+      // Checkout records the coupon and reward. Remove only purchased cart lines.
+      await client.query(`DELETE FROM cart_items ci USING carts c,order_items oi
+        WHERE ci.cart_id=c.id AND c.user_id=$1 AND oi.order_id=$2 AND ci.variant_id=oi.variant_id AND ci.quantity=oi.quantity`,[orderData.user_id,paymentData.order_id]);
       await client.query('COMMIT');
       client.release();
-
+      client=null;
       // Complete the offers-based referral reward first
       const offersReferralResult = await completeReferralOffer(orderData.user_id, orderData.offer_id);
       if (offersReferralResult.success) {
@@ -160,7 +146,7 @@ const approvePayment = async (req, res) => {
       }
 
       // Trigger legacy referral qualification logic only when the order did not use the offers referral
-      if (!offersReferralResult.success && orderData.referral_discount === 0) {
+      if (!offersReferralResult.success && Number(orderData.referral_discount) === 0) {
         const referralResult = await qualifyReferral(orderData.user_id, paymentData.order_id, orderData.final_amount);
         if (referralResult.success) {
           console.log('Referral qualified:', referralResult);
@@ -182,8 +168,7 @@ const approvePayment = async (req, res) => {
         }
       });
     } catch (transactionError) {
-      await client.query('ROLLBACK');
-      client.release();
+      if(client)await client.query('ROLLBACK');
       throw transactionError;
     }
   } catch (error) {
@@ -262,8 +247,7 @@ const rejectPayment = async (req, res) => {
         }
       });
     } catch (transactionError) {
-      await client.query('ROLLBACK');
-      client.release();
+      if(client)await client.query('ROLLBACK');
       throw transactionError;
     }
   } catch (error) {
